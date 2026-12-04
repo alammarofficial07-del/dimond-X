@@ -1,0 +1,212 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user record for DIAMOND X REMOTE.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "User email address (owner and admin read only)." },
+        "role": { "type": "string", "enum": ["client", "admin"], "description": "User role; client on self-creation." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["userId", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Server-verified administrator authorization record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Administrator Firebase Auth UID." },
+        "role": { "type": "string", "enum": ["admin"], "description": "Fixed administrator role." },
+        "active": { "type": "boolean", "description": "Whether administrator access is active." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["uid", "role", "active", "createdAt"]
+    },
+    "DeviceRecord": {
+      "title": "DeviceRecord",
+      "description": "Registered Android device with unique DXR Device ID and permission readiness.",
+      "type": "object",
+      "properties": {
+        "deviceId": { "type": "string", "description": "Unique generated Device ID (e.g., DXR-XXXX-XXXX)." },
+        "ownerUid": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "ownerName": { "type": "string", "description": "Owner display name." },
+        "deviceModel": { "type": "string", "description": "Manufacturer and model label." },
+        "androidVersion": { "type": "string", "description": "Android OS release version." },
+        "screenWidth": { "type": "integer", "description": "Display width in pixels." },
+        "screenHeight": { "type": "integer", "description": "Display height in pixels." },
+        "online": { "type": "boolean", "description": "Current online status." },
+        "screenCaptureReady": { "type": "boolean", "description": "Whether MediaProjection readiness was verified." },
+        "accessibilityReady": { "type": "boolean", "description": "Whether AccessibilityService is enabled." },
+        "notificationsReady": { "type": "boolean", "description": "Whether notification permission is granted." },
+        "lastSeenAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last heartbeat." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of registration." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update." }
+      },
+      "required": [
+        "deviceId",
+        "ownerUid",
+        "ownerName",
+        "deviceModel",
+        "androidVersion",
+        "screenWidth",
+        "screenHeight",
+        "online",
+        "screenCaptureReady",
+        "accessibilityReady",
+        "notificationsReady",
+        "lastSeenAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DevicePairing": {
+      "title": "DevicePairing",
+      "description": "Previously paired device entry for an administrator.",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string", "description": "Administrator UID." },
+        "clientDeviceId": { "type": "string", "description": "Paired client Device ID." },
+        "clientUid": { "type": "string", "description": "Client owner UID." },
+        "clientDeviceModel": { "type": "string", "description": "Client device model." },
+        "clientOwnerName": { "type": "string", "description": "Client owner display name." },
+        "lastSessionAt": { "type": "string", "format": "date-time", "description": "Timestamp of last session." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Update timestamp." }
+      },
+      "required": [
+        "adminUid",
+        "clientDeviceId",
+        "clientUid",
+        "clientDeviceModel",
+        "clientOwnerName",
+        "lastSessionAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SupportSession": {
+      "title": "SupportSession",
+      "description": "Consent-gated remote support request and WebRTC signaling session.",
+      "type": "object",
+      "properties": {
+        "clientDeviceId": { "type": "string", "description": "Target client Device ID." },
+        "clientUid": { "type": "string", "description": "Target client owner UID." },
+        "clientDeviceModel": { "type": "string", "description": "Client device model." },
+        "adminUid": { "type": "string", "description": "Requesting administrator UID." },
+        "adminName": { "type": "string", "description": "Requesting administrator display name." },
+        "purpose": { "type": "string", "description": "Explicit support purpose shown to the client." },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "active", "rejected", "ended", "expired", "failed"],
+          "description": "Session lifecycle status."
+        },
+        "sessionToken": { "type": "string", "description": "Per-session cryptographic authorization token." },
+        "offerSdp": { "type": "string", "description": "WebRTC SDP offer from client." },
+        "answerSdp": { "type": "string", "description": "WebRTC SDP answer from admin." },
+        "screenWidth": { "type": "integer", "description": "Current client screen width in pixels." },
+        "screenHeight": { "type": "integer", "description": "Current client screen height in pixels." },
+        "screenRotation": { "type": "integer", "description": "Surface rotation 0..3." },
+        "connectionQuality": {
+          "type": "string",
+          "enum": ["connecting", "excellent", "good", "fair", "poor", "disconnected"],
+          "description": "Current connection quality indicator."
+        },
+        "endedBy": { "type": "string", "enum": ["client", "admin", "system"], "description": "Who terminated the session." },
+        "endReason": { "type": "string", "description": "Human-readable end or rejection reason." },
+        "expiresAt": { "type": "string", "format": "date-time", "description": "Session expiration timestamp." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of request." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": [
+        "clientDeviceId",
+        "clientUid",
+        "clientDeviceModel",
+        "adminUid",
+        "adminName",
+        "purpose",
+        "status",
+        "sessionToken",
+        "screenWidth",
+        "screenHeight",
+        "screenRotation",
+        "connectionQuality",
+        "expiresAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "IceCandidateRecord": {
+      "title": "IceCandidateRecord",
+      "description": "WebRTC ICE candidate exchanged via Firestore signaling.",
+      "type": "object",
+      "properties": {
+        "clientUid": { "type": "string", "description": "Denormalized client UID." },
+        "adminUid": { "type": "string", "description": "Denormalized admin UID." },
+        "senderRole": { "type": "string", "enum": ["client", "admin"], "description": "Peer role sending the candidate." },
+        "sdpMid": { "type": "string", "description": "Media stream identification." },
+        "sdpMLineIndex": { "type": "integer", "description": "Media line index." },
+        "candidate": { "type": "string", "description": "SDP candidate string." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["clientUid", "adminUid", "senderRole", "sdpMid", "sdpMLineIndex", "candidate", "createdAt"]
+    },
+    "RemoteControlCommand": {
+      "title": "RemoteControlCommand",
+      "description": "Fallback remote control command routed through Firestore when DataChannel is unavailable.",
+      "type": "object",
+      "properties": {
+        "clientUid": { "type": "string", "description": "Denormalized client UID." },
+        "adminUid": { "type": "string", "description": "Denormalized admin UID." },
+        "sessionToken": { "type": "string", "description": "Matching session token." },
+        "actionType": {
+          "type": "string",
+          "enum": ["TAP", "DOUBLE_TAP", "LONG_PRESS", "SWIPE", "DRAG", "TEXT_INPUT", "NAV_BACK", "NAV_HOME", "NAV_RECENTS", "NAV_NOTIFICATIONS", "OPEN_APP"],
+          "description": "Supported remote interaction type."
+        },
+        "x1": { "type": "number", "description": "Normalized start X coordinate (0..1)." },
+        "y1": { "type": "number", "description": "Normalized start Y coordinate (0..1)." },
+        "x2": { "type": "number", "description": "Normalized end X coordinate (0..1)." },
+        "y2": { "type": "number", "description": "Normalized end Y coordinate (0..1)." },
+        "durationMs": { "type": "integer", "description": "Gesture duration in milliseconds." },
+        "payload": { "type": "string", "description": "Optional text input or package name." },
+        "executionStatus": { "type": "string", "enum": ["pending", "executed", "restricted", "failed"], "description": "Execution outcome." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["clientUid", "adminUid", "sessionToken", "actionType", "x1", "y1", "x2", "y2", "durationMs", "executionStatus", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile records isolated to owner and verified admins."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Server-authorized administrator role registry."
+    },
+    "/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/DeviceRecord" },
+      "description": "Registered Android devices keyed by generated Device ID."
+    },
+    "/device_pairings/{pairingId}": {
+      "schema": { "$ref": "#/entities/DevicePairing" },
+      "description": "Admin-scoped list of paired client devices."
+    },
+    "/support_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/SupportSession" },
+      "description": "Connection requests, consent status, WebRTC SDP signaling, and session history."
+    },
+    "/support_sessions/{sessionId}/ice_candidates/{candidateId}": {
+      "schema": { "$ref": "#/entities/IceCandidateRecord" },
+      "description": "WebRTC ICE candidates for a support session."
+    },
+    "/support_sessions/{sessionId}/control_commands/{commandId}": {
+      "schema": { "$ref": "#/entities/RemoteControlCommand" },
+      "description": "Fallback remote control commands for a support session."
+    }
+  }
+}

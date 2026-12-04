@@ -1,0 +1,6 @@
+{
+  "name": "DIAMOND X REMOTE",
+  "description": "Consent-based native Android remote assistance and technical support application with Client and Admin modes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

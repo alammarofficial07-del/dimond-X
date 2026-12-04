@@ -1,0 +1,328 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.admin == true ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email_verified == true && request.auth.token.email == 'alammarofficial07@gmail.com')
+      );
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             data.role is string && data.role in ['client', 'admin'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAdmin(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.role == 'admin' &&
+             data.active is bool && data.active == true &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidDevice(data) {
+      return data.deviceId is string && data.deviceId.size() >= 6 && data.deviceId.size() <= 32 &&
+             data.deviceId.matches('^[a-zA-Z0-9_\\-]+$') &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80 &&
+             data.deviceModel is string && data.deviceModel.size() >= 1 && data.deviceModel.size() <= 80 &&
+             data.androidVersion is string && data.androidVersion.size() >= 1 && data.androidVersion.size() <= 30 &&
+             data.screenWidth is int && data.screenWidth >= 100 && data.screenWidth <= 10000 &&
+             data.screenHeight is int && data.screenHeight >= 100 && data.screenHeight <= 10000 &&
+             data.online is bool &&
+             data.screenCaptureReady is bool &&
+             data.accessibilityReady is bool &&
+             data.notificationsReady is bool &&
+             data.lastSeenAt is timestamp && data.lastSeenAt <= request.time &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPairing(data) {
+      return data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             isValidId(data.clientDeviceId) &&
+             data.clientUid is string && data.clientUid.size() >= 1 && data.clientUid.size() <= 128 &&
+             data.clientDeviceModel is string && data.clientDeviceModel.size() >= 1 && data.clientDeviceModel.size() <= 80 &&
+             data.clientOwnerName is string && data.clientOwnerName.size() >= 1 && data.clientOwnerName.size() <= 80 &&
+             data.lastSessionAt is timestamp && data.lastSessionAt <= request.time &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSession(data) {
+      return isValidId(data.clientDeviceId) &&
+             data.clientUid is string && data.clientUid.size() >= 1 && data.clientUid.size() <= 128 &&
+             data.clientDeviceModel is string && data.clientDeviceModel.size() >= 1 && data.clientDeviceModel.size() <= 80 &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             data.adminName is string && data.adminName.size() >= 1 && data.adminName.size() <= 80 &&
+             data.purpose is string && data.purpose.size() >= 3 && data.purpose.size() <= 200 &&
+             data.status is string && data.status in ['pending', 'accepted', 'active', 'rejected', 'ended', 'expired', 'failed'] &&
+             data.sessionToken is string && data.sessionToken.size() >= 16 && data.sessionToken.size() <= 128 &&
+             data.screenWidth is int && data.screenWidth >= 100 && data.screenWidth <= 10000 &&
+             data.screenHeight is int && data.screenHeight >= 100 && data.screenHeight <= 10000 &&
+             data.screenRotation is int && data.screenRotation >= 0 && data.screenRotation <= 3 &&
+             data.connectionQuality is string && data.connectionQuality in ['connecting', 'excellent', 'good', 'fair', 'poor', 'disconnected'] &&
+             (!('offerSdp' in data) || (data.offerSdp is string && data.offerSdp.size() <= 32000)) &&
+             (!('answerSdp' in data) || (data.answerSdp is string && data.answerSdp.size() <= 32000)) &&
+             (!('endedBy' in data) || (data.endedBy is string && data.endedBy in ['client', 'admin', 'system'])) &&
+             (!('endReason' in data) || (data.endReason is string && data.endReason.size() <= 200)) &&
+             data.expiresAt is timestamp &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidIceCandidate(data) {
+      return data.clientUid is string && data.clientUid.size() >= 1 && data.clientUid.size() <= 128 &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             data.senderRole is string && data.senderRole in ['client', 'admin'] &&
+             data.sdpMid is string && data.sdpMid.size() <= 64 &&
+             data.sdpMLineIndex is int && data.sdpMLineIndex >= 0 && data.sdpMLineIndex <= 32 &&
+             data.candidate is string && data.candidate.size() >= 1 && data.candidate.size() <= 2048 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidControlCommand(data) {
+      return data.clientUid is string && data.clientUid.size() >= 1 && data.clientUid.size() <= 128 &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             data.sessionToken is string && data.sessionToken.size() >= 16 && data.sessionToken.size() <= 128 &&
+             data.actionType is string && data.actionType in ['TAP', 'DOUBLE_TAP', 'LONG_PRESS', 'SWIPE', 'DRAG', 'TEXT_INPUT', 'NAV_BACK', 'NAV_HOME', 'NAV_RECENTS', 'NAV_NOTIFICATIONS', 'OPEN_APP'] &&
+             (data.x1 is float || data.x1 is int) && data.x1 >= 0.0 && data.x1 <= 1.0 &&
+             (data.y1 is float || data.y1 is int) && data.y1 >= 0.0 && data.y1 <= 1.0 &&
+             (data.x2 is float || data.x2 is int) && data.x2 >= 0.0 && data.x2 <= 1.0 &&
+             (data.y2 is float || data.y2 is int) && data.y2 >= 0.0 && data.y2 <= 1.0 &&
+             data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 10000 &&
+             (!('payload' in data) || (data.payload is string && data.payload.size() <= 1024)) &&
+             data.executionStatus is string && data.executionStatus in ['pending', 'executed', 'restricted', 'failed'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // 1. User profiles (PII protected: owner and verified admins only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().role == 'client' &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'role', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'role', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+      allow update: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().role == existing().role &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Server-authorized admin roles
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isOwner(adminId);
+      allow list: if false;
+      allow create: if isValidId(adminId) &&
+                       isOwner(adminId) &&
+                       incoming().uid == request.auth.uid &&
+                       request.auth.token.email_verified == true &&
+                       request.auth.token.email == 'alammarofficial07@gmail.com' &&
+                       incoming().keys().hasAll(['uid', 'role', 'active', 'createdAt']) &&
+                       incoming().keys().hasOnly(['uid', 'role', 'active', 'createdAt']) &&
+                       isValidAdmin(incoming());
+      allow update, delete: if false;
+    }
+
+    // 3. Registered devices
+    match /devices/{deviceId} {
+      allow get: if isValidId(deviceId) && isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(deviceId) &&
+                       isSignedIn() &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().deviceId == deviceId &&
+                       incoming().keys().hasAll(['deviceId', 'ownerUid', 'ownerName', 'deviceModel', 'androidVersion', 'screenWidth', 'screenHeight', 'online', 'screenCaptureReady', 'accessibilityReady', 'notificationsReady', 'lastSeenAt', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['deviceId', 'ownerUid', 'ownerName', 'deviceModel', 'androidVersion', 'screenWidth', 'screenHeight', 'online', 'screenCaptureReady', 'accessibilityReady', 'notificationsReady', 'lastSeenAt', 'createdAt', 'updatedAt']) &&
+                       isValidDevice(incoming());
+      allow update: if isValidId(deviceId) &&
+                       isSignedIn() &&
+                       existing().ownerUid == request.auth.uid &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().deviceId == existing().deviceId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidDevice(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['ownerName', 'deviceModel', 'androidVersion', 'screenWidth', 'screenHeight', 'online', 'screenCaptureReady', 'accessibilityReady', 'notificationsReady', 'lastSeenAt', 'updatedAt']);
+      allow delete: if isValidId(deviceId) && isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // 4. Admin device pairings
+    match /device_pairings/{pairingId} {
+      allow get: if isValidId(pairingId) && isAdmin() && existing().adminUid == request.auth.uid;
+      allow list: if isAdmin() && resource.data.adminUid == request.auth.uid;
+      allow create: if isValidId(pairingId) &&
+                       isAdmin() &&
+                       incoming().adminUid == request.auth.uid &&
+                       incoming().keys().hasAll(['adminUid', 'clientDeviceId', 'clientUid', 'clientDeviceModel', 'clientOwnerName', 'lastSessionAt', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['adminUid', 'clientDeviceId', 'clientUid', 'clientDeviceModel', 'clientOwnerName', 'lastSessionAt', 'createdAt', 'updatedAt']) &&
+                       isValidPairing(incoming()) &&
+                       exists(/databases/$(database)/documents/devices/$(incoming().clientDeviceId));
+      allow update: if isValidId(pairingId) &&
+                       isAdmin() &&
+                       existing().adminUid == request.auth.uid &&
+                       incoming().adminUid == existing().adminUid &&
+                       incoming().clientDeviceId == existing().clientDeviceId &&
+                       incoming().clientUid == existing().clientUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidPairing(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['clientDeviceModel', 'clientOwnerName', 'lastSessionAt', 'updatedAt']);
+      allow delete: if isValidId(pairingId) && isAdmin() && existing().adminUid == request.auth.uid;
+    }
+
+    // 5. Consent-gated support sessions & signaling
+    match /support_sessions/{sessionId} {
+      allow get: if isValidId(sessionId) && isSignedIn() && (
+        existing().clientUid == request.auth.uid ||
+        (existing().adminUid == request.auth.uid && isAdmin())
+      );
+      allow list: if isSignedIn() && (
+        resource.data.clientUid == request.auth.uid ||
+        (resource.data.adminUid == request.auth.uid && isAdmin())
+      );
+
+      allow create: if isValidId(sessionId) &&
+                       isAdmin() &&
+                       incoming().adminUid == request.auth.uid &&
+                       incoming().status == 'pending' &&
+                       incoming().connectionQuality == 'connecting' &&
+                       incoming().expiresAt > request.time &&
+                       incoming().expiresAt <= request.time + duration.value(2, 'h') &&
+                       incoming().keys().hasAll(['clientDeviceId', 'clientUid', 'clientDeviceModel', 'adminUid', 'adminName', 'purpose', 'status', 'sessionToken', 'screenWidth', 'screenHeight', 'screenRotation', 'connectionQuality', 'expiresAt', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['clientDeviceId', 'clientUid', 'clientDeviceModel', 'adminUid', 'adminName', 'purpose', 'status', 'sessionToken', 'screenWidth', 'screenHeight', 'screenRotation', 'connectionQuality', 'expiresAt', 'createdAt', 'updatedAt']) &&
+                       isValidSession(incoming()) &&
+                       exists(/databases/$(database)/documents/devices/$(incoming().clientDeviceId)) &&
+                       get(/databases/$(database)/documents/devices/$(incoming().clientDeviceId)).data.ownerUid == incoming().clientUid;
+
+      allow update: if isValidId(sessionId) &&
+                       isSignedIn() &&
+                       isValidSession(incoming()) &&
+                       !(existing().status in ['rejected', 'ended', 'expired', 'failed']) &&
+                       incoming().clientDeviceId == existing().clientDeviceId &&
+                       incoming().clientUid == existing().clientUid &&
+                       incoming().adminUid == existing().adminUid &&
+                       incoming().adminName == existing().adminName &&
+                       incoming().purpose == existing().purpose &&
+                       incoming().sessionToken == existing().sessionToken &&
+                       incoming().expiresAt == existing().expiresAt &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Client Action 1: Consent decision on pending request
+                         (request.auth.uid == existing().clientUid &&
+                          existing().status == 'pending' &&
+                          incoming().status in ['accepted', 'rejected'] &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'endedBy', 'endReason', 'updatedAt'])) ||
+                         // Client Action 2: Publish WebRTC offer, screen metrics, or end session
+                         (request.auth.uid == existing().clientUid &&
+                          existing().status in ['accepted', 'active'] &&
+                          incoming().status in ['active', 'ended', 'failed'] &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'offerSdp', 'screenWidth', 'screenHeight', 'screenRotation', 'connectionQuality', 'endedBy', 'endReason', 'updatedAt'])) ||
+                         // Admin Action: Publish WebRTC answer, quality, or end/cancel session (cannot self-accept)
+                         (isAdmin() &&
+                          request.auth.uid == existing().adminUid &&
+                          existing().status in ['pending', 'accepted', 'active'] &&
+                          (incoming().status == existing().status || incoming().status in ['ended', 'expired', 'failed']) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'answerSdp', 'connectionQuality', 'endedBy', 'endReason', 'updatedAt']))
+                       );
+
+      allow delete: if false;
+
+      // 5a. WebRTC ICE Candidates
+      match /ice_candidates/{candidateId} {
+        allow get: if isValidId(sessionId) && isValidId(candidateId) && isSignedIn() && (
+          existing().clientUid == request.auth.uid ||
+          (existing().adminUid == request.auth.uid && isAdmin())
+        );
+        allow list: if isSignedIn() && (
+          resource.data.clientUid == request.auth.uid ||
+          (resource.data.adminUid == request.auth.uid && isAdmin())
+        );
+        allow create: if isValidId(sessionId) &&
+                         isValidId(candidateId) &&
+                         isSignedIn() &&
+                         incoming().keys().hasAll(['clientUid', 'adminUid', 'senderRole', 'sdpMid', 'sdpMLineIndex', 'candidate', 'createdAt']) &&
+                         incoming().keys().hasOnly(['clientUid', 'adminUid', 'senderRole', 'sdpMid', 'sdpMLineIndex', 'candidate', 'createdAt']) &&
+                         isValidIceCandidate(incoming()) &&
+                         (
+                           (incoming().senderRole == 'client' && incoming().clientUid == request.auth.uid) ||
+                           (incoming().senderRole == 'admin' && incoming().adminUid == request.auth.uid && isAdmin())
+                         ) &&
+                         get(/databases/$(database)/documents/support_sessions/$(sessionId)).data.clientUid == incoming().clientUid &&
+                         get(/databases/$(database)/documents/support_sessions/$(sessionId)).data.adminUid == incoming().adminUid &&
+                         get(/databases/$(database)/documents/support_sessions/$(sessionId)).data.status in ['accepted', 'active'];
+        allow update, delete: if false;
+      }
+
+      // 5b. Fallback Remote Control Commands
+      match /control_commands/{commandId} {
+        allow get: if isValidId(sessionId) && isValidId(commandId) && isSignedIn() && (
+          existing().clientUid == request.auth.uid ||
+          (existing().adminUid == request.auth.uid && isAdmin())
+        );
+        allow list: if isSignedIn() && (
+          resource.data.clientUid == request.auth.uid ||
+          (resource.data.adminUid == request.auth.uid && isAdmin())
+        );
+        allow create: if isValidId(sessionId) &&
+                         isValidId(commandId) &&
+                         isAdmin() &&
+                         incoming().adminUid == request.auth.uid &&
+                         incoming().executionStatus == 'pending' &&
+                         incoming().keys().hasAll(['clientUid', 'adminUid', 'sessionToken', 'actionType', 'x1', 'y1', 'x2', 'y2', 'durationMs', 'executionStatus', 'createdAt']) &&
+                         incoming().keys().hasOnly(['clientUid', 'adminUid', 'sessionToken', 'actionType', 'x1', 'y1', 'x2', 'y2', 'durationMs', 'payload', 'executionStatus', 'createdAt']) &&
+                         isValidControlCommand(incoming()) &&
+                         get(/databases/$(database)/documents/support_sessions/$(sessionId)).data.clientUid == incoming().clientUid &&
+                         get(/databases/$(database)/documents/support_sessions/$(sessionId)).data.adminUid == incoming().adminUid &&
+                         get(/databases/$(database)/documents/support_sessions/$(sessionId)).data.sessionToken == incoming().sessionToken &&
+                         get(/databases/$(database)/documents/support_sessions/$(sessionId)).data.status == 'active';
+        allow update: if isValidId(sessionId) &&
+                         isValidId(commandId) &&
+                         isSignedIn() &&
+                         request.auth.uid == existing().clientUid &&
+                         existing().executionStatus == 'pending' &&
+                         incoming().executionStatus in ['executed', 'restricted', 'failed'] &&
+                         isValidControlCommand(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['executionStatus']);
+        allow delete: if false;
+      }
+    }
+  }
+}
