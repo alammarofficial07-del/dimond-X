@@ -1,8 +1,9 @@
 name: Build Debug APK
+
 on:
-  workflow_dispatch:
   push:
-    branches: [main]
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -18,29 +19,13 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
 
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.3.1'
-
-      - name: Unzip project
-        run: |
-          mkdir -p project
-          unzip -q diamond-x-remote.zip -d project
-          ROOT=$(dirname "$(find project -name settings.gradle.kts | head -n 1)")
-          echo "ROOT=$ROOT" >> $GITHUB_ENV
-
-      - name: Create debug keystore
-        run: |
-          keytool -genkeypair -keystore "$ROOT/debug.keystore" \
-            -storepass android -alias androiddebugkey -keypass android \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Build
         run: |
-          cd "$ROOT"
-          gradle assembleDebug --no-daemon --stacktrace
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
           name: diamond-x-debug-apk
-          path: ${{ env.ROOT }}/app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/*.apk
